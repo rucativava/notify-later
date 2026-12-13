@@ -1,7 +1,6 @@
 package com.rucativava.notifylater
 
 import android.app.Activity
-import android.app.Notification
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -38,12 +37,12 @@ class MainActivity : Activity() {
             })
         } else {
             val mirrored = SnoozeListener.mirroredApps(this)
-            svc.activeNotifications
-                .filter {
-                    it.isClearable && it.packageName != packageName &&
-                        it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0
-                }
-                .forEach { sbn ->
+            val all = svc.activeNotifications
+            val shown = all.filter { SnoozeListener.eligible(it, all) }
+            list.addView(TextView(this).apply {
+                text = "${all.size} active, ${shown.size} shown\n" + all.joinToString("\n") { it.packageName }
+            })
+            shown.forEach { sbn ->
                     val extras = sbn.notification.extras
                     val title = extras.getCharSequence(Notification.EXTRA_TITLE) ?: sbn.packageName
                     val body = extras.getCharSequence(Notification.EXTRA_TEXT) ?: ""

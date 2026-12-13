@@ -22,8 +22,7 @@ class SnoozeListener : NotificationListenerService() {
     override fun onListenerDisconnected() { instance = null }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        if (!sbn.isClearable || sbn.packageName == packageName) return
-        if (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+        if (!eligible(sbn, activeNotifications)) return
         if (sbn.packageName !in mirroredApps(this)) return
 
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
@@ -62,6 +61,15 @@ class SnoozeListener : NotificationListenerService() {
     companion object {
         const val CHANNEL = "mirror"
         var instance: SnoozeListener? = null
+
+        // Skip ongoing and own notifications; skip a group summary only when its children are shown.
+        fun eligible(sbn: StatusBarNotification, all: Array<StatusBarNotification>): Boolean {
+            if (!sbn.isClearable || sbn.packageName == OWN_PKG) return false
+            if (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0) return true
+            return all.none { it.key != sbn.key && it.groupKey == sbn.groupKey }
+        }
+
+        private const val OWN_PKG = "com.rucativava.notifylater"
 
         fun mirroredApps(ctx: Context): Set<String> =
             ctx.getSharedPreferences("apps", 0).getStringSet("mirrored", emptySet())!!
