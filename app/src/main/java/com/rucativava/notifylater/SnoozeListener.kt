@@ -22,7 +22,7 @@ class SnoozeListener : NotificationListenerService() {
     override fun onListenerDisconnected() { instance = null }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        if (!eligible(sbn, activeNotifications)) return
+        if (!eligible(sbn, activeNotifications ?: emptyArray())) return
         if (sbn.packageName !in mirroredApps(this)) return
 
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT

@@ -38,10 +38,13 @@ class MainActivity : Activity() {
             })
         } else {
             val mirrored = SnoozeListener.mirroredApps(this)
-            val all = svc.activeNotifications
+            val all = svc.activeNotifications ?: emptyArray()
             val shown = all.filter { SnoozeListener.eligible(it, all) }
             list.addView(TextView(this).apply {
-                text = "${all.size} active, ${shown.size} shown\n" + all.joinToString("\n") { it.packageName }
+                text = "${all.size} active, ${shown.size} shown\n" + all.joinToString("\n") {
+                    val summary = it.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0
+                    "${it.packageName} clearable=${it.isClearable} summary=$summary"
+                }
             })
             shown.forEach { sbn ->
                     val extras = sbn.notification.extras
@@ -74,7 +77,7 @@ class MainActivity : Activity() {
                     list.addView(HorizontalScrollView(this).apply { addView(row) })
                 }
         }
-        setContentView(ScrollView(this).apply { addView(list) })
+        setContentView(ScrollView(this).apply { fitsSystemWindows = true; addView(list) })
     }
 
     private fun refresh() = window.decorView.postDelayed({ render() }, 300)
