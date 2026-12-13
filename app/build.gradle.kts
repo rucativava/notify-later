@@ -11,8 +11,9 @@ android {
         applicationId = "com.rucativava.notifylater"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1"
+        val build = System.getenv("GITHUB_RUN_NUMBER")?.toInt() ?: 1
+        versionCode = build
+        versionName = "0.$build"
     }
 
     compileOptions {
