@@ -1,23 +1,20 @@
 package com.rucativava.notifylater
 
+import android.app.Notification
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 
-// Fired by the alarm: brings the snoozed copy back, with sound.
+// Fired by the alarm: brings the snoozed copy back, on the channel with sound.
 class ReturnReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val key = intent.getStringExtra("key") ?: return
         @Suppress("DEPRECATION")
-        val open = intent.getParcelableExtra<PendingIntent>("open")
+        val copy = intent.getParcelableExtra<Notification>("copy") ?: return
         ctx.getSystemService(NotificationManager::class.java).notify(
             key, 0,
-            SnoozeListener.buildMirror(
-                ctx, key, intent.getCharSequenceExtra("title"), intent.getCharSequenceExtra("text"),
-                open, SnoozeListener.CH_BACK
-            )
+            Notification.Builder.recoverBuilder(ctx, copy).setChannelId(SnoozeListener.CH_BACK).build()
         )
     }
 }

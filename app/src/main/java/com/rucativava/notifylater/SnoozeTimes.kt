@@ -3,7 +3,6 @@ package com.rucativava.notifylater
 import android.app.Activity
 import android.app.AlarmManager
 import android.app.DatePickerDialog
-import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.TimePickerDialog
@@ -46,9 +45,7 @@ object SnoozeTimes {
             // The original is gone; an alarm brings the copy back.
             val back = Intent(ctx, ReturnReceiver::class.java)
                 .putExtra("key", key)
-                .putExtra("title", copy.extras.getCharSequence(Notification.EXTRA_TITLE))
-                .putExtra("text", copy.extras.getCharSequence(Notification.EXTRA_TEXT))
-                .putExtra("open", copy.contentIntent)
+                .putExtra("copy", copy)
             ctx.getSystemService(AlarmManager::class.java).setExactAndAllowWhileIdle(
                 AlarmManager.RTC_WAKEUP, at.toInstant().toEpochMilli(),
                 PendingIntent.getBroadcast(ctx, key.hashCode(), back,
