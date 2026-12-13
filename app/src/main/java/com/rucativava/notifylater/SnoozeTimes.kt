@@ -1,10 +1,14 @@
 package com.rucativava.notifylater
 
 import android.app.Activity
+import android.app.AlarmManager
 import android.app.DatePickerDialog
+import android.app.Notification
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.TimePickerDialog
 import android.content.Context
+import android.content.Intent
 import android.widget.Toast
 import java.time.DayOfWeek
 import java.time.Duration
@@ -33,8 +37,25 @@ object SnoozeTimes {
     fun snooze(ctx: Context, key: String, at: ZonedDateTime) {
         val ms = Duration.between(ZonedDateTime.now(), at).toMillis()
         if (ms <= 0) return
-        SnoozeListener.instance?.snoozeNotification(key, ms)
-        ctx.getSystemService(NotificationManager::class.java).cancel(key, 0)
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        val copy = nm.activeNotifications.firstOrNull { it.tag == key }?.notification
+        if (copy == null) {
+            // An original that was never replaced by a copy: let Android snooze it.
+            SnoozeListener.instance?.snoozeNotification(key, ms)
+        } else {
+            // The original is gone; an alarm brings the copy back.
+            val back = Intent(ctx, ReturnReceiver::class.java)
+                .putExtra("key", key)
+                .putExtra("title", copy.extras.getCharSequence(Notification.EXTRA_TITLE))
+                .putExtra("text", copy.extras.getCharSequence(Notification.EXTRA_TEXT))
+                .putExtra("open", copy.contentIntent)
+            ctx.getSystemService(AlarmManager::class.java).setExactAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP, at.toInstant().toEpochMilli(),
+                PendingIntent.getBroadcast(ctx, key.hashCode(), back,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            )
+        }
+        nm.cancel(key, 0)
         Toast.makeText(ctx, "Until " + at.format(DateTimeFormatter.ofPattern("EEE dd/MM HH:mm")), Toast.LENGTH_SHORT).show()
     }
 

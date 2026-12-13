@@ -14,9 +14,10 @@ class SnoozeListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         instance = this
-        getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "Snooze buttons", NotificationManager.IMPORTANCE_LOW)
-        )
+        getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(
+            NotificationChannel(CH_QUIET, "Snooze buttons", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CH_BACK, "Snoozed and back", NotificationManager.IMPORTANCE_DEFAULT),
+        ))
     }
 
     override fun onListenerDisconnected() { instance = null }
@@ -24,42 +25,30 @@ class SnoozeListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         if (!eligible(sbn, activeNotifications ?: emptyArray())) return
         if (sbn.packageName !in mirroredApps(this)) return
-
-        val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        fun action(label: String) = Notification.Action.Builder(
-            null as Icon?, label,
-            PendingIntent.getBroadcast(
-                this, (sbn.key + label).hashCode(),
-                Intent(this, SnoozeReceiver::class.java).putExtra("key", sbn.key).putExtra("label", label),
-                flags
-            )
-        ).build()
-        val more = PendingIntent.getActivity(
-            this, sbn.key.hashCode(),
-            Intent(this, PickActivity::class.java).putExtra("key", sbn.key).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            flags
-        )
-
         val extras = sbn.notification.extras
-        val mirror = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle(extras.getCharSequence(Notification.EXTRA_TITLE) ?: sbn.packageName)
-            .setContentText(extras.getCharSequence(Notification.EXTRA_TEXT))
-            .setContentIntent(sbn.notification.contentIntent)
-            .setAutoCancel(true)
-            .addAction(action("Tonight"))
-            .addAction(action("Tomorrow"))
-            .addAction(Notification.Action.Builder(null as Icon?, "More…", more).build())
-            .build()
-        getSystemService(NotificationManager::class.java).notify(sbn.key, 0, mirror)
+        getSystemService(NotificationManager::class.java).notify(
+            sbn.key, 0,
+            buildMirror(
+                this, sbn.key,
+                extras.getCharSequence(Notification.EXTRA_TITLE) ?: sbn.packageName,
+                extras.getCharSequence(Notification.EXTRA_TEXT),
+                sbn.notification.contentIntent, CH_QUIET
+            )
+        )
+        cancelNotification(sbn.key)
     }
 
-    override fun onNotificationRemoved(sbn: StatusBarNotification) {
+    // The app withdrew its notification (e.g. read elsewhere): withdraw the copy too.
+    // Our own cancel of the original must not remove the copy.
+    override fun onNotificationRemoved(sbn: StatusBarNotification, rankingMap: RankingMap, reason: Int) {
+        if (reason == REASON_LISTENER_CANCEL) return
         getSystemService(NotificationManager::class.java).cancel(sbn.key, 0)
     }
 
     companion object {
-        const val CHANNEL = "mirror"
+        const val CH_QUIET = "mirror"
+        const val CH_BACK = "returned"
+        private const val OWN_PKG = "com.rucativava.notifylater"
         var instance: SnoozeListener? = null
 
         // Skip ongoing and own notifications; skip a group summary only when its children are shown.
@@ -69,7 +58,35 @@ class SnoozeListener : NotificationListenerService() {
             return all.none { it.key != sbn.key && it.groupKey == sbn.groupKey }
         }
 
-        private const val OWN_PKG = "com.rucativava.notifylater"
+        fun buildMirror(
+            ctx: Context, key: String, title: CharSequence?, text: CharSequence?,
+            open: PendingIntent?, channel: String
+        ): Notification {
+            val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            fun action(label: String) = Notification.Action.Builder(
+                null as Icon?, label,
+                PendingIntent.getBroadcast(
+                    ctx, (key + label).hashCode(),
+                    Intent(ctx, SnoozeReceiver::class.java).putExtra("key", key).putExtra("label", label),
+                    flags
+                )
+            ).build()
+            val more = PendingIntent.getActivity(
+                ctx, key.hashCode(),
+                Intent(ctx, PickActivity::class.java).putExtra("key", key).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                flags
+            )
+            return Notification.Builder(ctx, channel)
+                .setSmallIcon(R.drawable.ic_launcher_foreground)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .addAction(action("Tonight"))
+                .addAction(action("Tomorrow"))
+                .addAction(Notification.Action.Builder(null as Icon?, "More…", more).build())
+                .build()
+        }
 
         fun mirroredApps(ctx: Context): Set<String> =
             ctx.getSharedPreferences("apps", 0).getStringSet("mirrored", emptySet())!!
