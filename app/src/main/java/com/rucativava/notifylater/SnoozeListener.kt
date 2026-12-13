@@ -18,9 +18,11 @@ class SnoozeListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         instance = this
-        getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(
-            NotificationChannel(CH_QUIET, "Snooze buttons", NotificationManager.IMPORTANCE_LOW),
-            NotificationChannel(CH_BACK, "Snoozed and back", NotificationManager.IMPORTANCE_DEFAULT),
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.deleteNotificationChannel("mirror")
+        nm.createNotificationChannels(listOf(
+            NotificationChannel(CH_NEW, "Notifications", NotificationManager.IMPORTANCE_HIGH),
+            NotificationChannel(CH_BACK, "Snoozed and back", NotificationManager.IMPORTANCE_HIGH),
         ))
     }
 
@@ -53,7 +55,7 @@ class SnoozeListener : NotificationListenerService() {
     }
 
     companion object {
-        const val CH_QUIET = "mirror"
+        const val CH_NEW = "copies"
         const val CH_BACK = "returned"
         private const val OWN_PKG = "com.rucativava.notifylater"
         var instance: SnoozeListener? = null
@@ -90,7 +92,7 @@ class SnoozeListener : NotificationListenerService() {
                 Intent(ctx, PickActivity::class.java).putExtra("key", key).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 flags
             )
-            return Notification.Builder(ctx, CH_QUIET)
+            return Notification.Builder(ctx, CH_NEW)
                 .setSmallIcon(R.drawable.ic_launcher_foreground)
                 .setContentTitle(title)
                 .setContentText(text)
@@ -99,6 +101,7 @@ class SnoozeListener : NotificationListenerService() {
                 .setLargeIcon(large)
                 .setContentIntent(open)
                 .setAutoCancel(true)
+                .setOnlyAlertOnce(true)
                 .addAction(action("Tonight"))
                 .addAction(action("Tomorrow"))
                 .addAction(Notification.Action.Builder(null as Icon?, "More…", more).build())
